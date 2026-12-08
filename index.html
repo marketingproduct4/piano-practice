@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تمرین جینگل‌بل</title>
+<meta name="claude:search" content="A two-hand piano practice checker for the chorus of Jingle Bells. You record yourself playing on an acoustic piano, live or from an audio file, and the page detects each note, aligns it with the score and colours every note on a drawn grand staff green, red or grey, drawing the note actually heard as a faint ghost at the moment it was played. It also calibrates to an out-of-tune piano. Persian interface; like a teacher marking a practice sheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Music&family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm practice companion, clear verdicts, no fuss.
+   IDEA: a teacher's marked-up practice sheet: the staff, with each note ticked green or circled red.
+   PICTURE: the drawn staff of the chorus itself, recoloured after each take.
+   COLOUR and TYPE: pine-green band from the season, paper white, red/green marking pencils; Vazirmatn.
+   LAYOUT: title band, staff first, then record controls, results, calibration, settings. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#131316);--ink:light-dark(#17171c,#ececf1);--soft:light-dark(#5d5d68,#a3a3ae);--paper:light-dark(#f5f6f4,#1c1d21);--line:light-dark(#d9dad6,#34353b);--pine:light-dark(#123d2b,#0d2a1e);--ok:light-dark(#168a4b,#43d184);--bad:light-dark(#d62b30,#ff6b6e);--miss:light-dark(#9a9aa5,#6f6f7a);--extra:light-dark(#d07700,#ffb347)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Vazirmatn,Tahoma,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1000px;margin:0 auto}
+h1,h2{line-height:1.15;text-wrap:balance;margin:0}
+button,input,select{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--pine);color:#fff}
+header h1{font-size:clamp(30px,6vw,44px);font-weight:800}
+header p{margin:.5em 0 0;opacity:.85;max-width:60ch}
+</style>
+<header class="band"><div class="wrap">
+  <h1>تمرین جینگل‌بل</h1>
+  <p>برگردان آهنگ، دودستی، در دو ماژور. بنوازید و ضبط کنید تا ببینید کجا چه نتی را اشتباه زدید و کجا زود یا دیر زدید.</p>
+</div></header>
+
+<style>
+.sheet{background:var(--paper);border-bottom:1px solid var(--line)}
+#staff{direction:ltr;width:100%;min-height:300px}
+#staff svg{display:block;width:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:14px;color:var(--soft)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-inline-end:6px;vertical-align:-1px}
+</style>
+<section class="band sheet"><div class="wrap">
+  <div id="staff" aria-label="نت برگردان جینگل‌بل"></div>
+  <div class="legend">
+    <span><i style="background:var(--ok)"></i>درست</span>
+    <span><i style="background:var(--bad)"></i>اشتباه</span>
+    <span><i style="background:var(--bad);opacity:.35"></i>نتی که به‌جایش زدید، در لحظه‌ای که زدید</span>
+    <span><i style="border:2px dashed var(--miss)"></i>جاافتاده</span>
+    <span><i style="background:var(--extra)"></i>نت اضافه</span>
+  </div>
+</div></section>
+
+<style>
+.card{border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
+.card h2{font-size:20px;margin-bottom:6px}
+.card p{margin:.3em 0;color:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.btn{min-height:46px;padding:0 18px;border-radius:12px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;font-weight:600}
+.btn.main{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.main.rec{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn:focus-visible{outline:3px solid var(--extra);outline-offset:2px}
+.file{position:relative;display:inline-flex;align-items:center}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.status{margin-top:12px;min-height:1.6em;font-weight:600}
+.meter{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:10px;display:none}
+.meter b{display:block;height:100%;width:0;background:var(--ok)}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:14px 0}
+.sum div{background:var(--paper);border-radius:12px;padding:10px 14px}
+.sum b{display:block;font-size:28px;line-height:1.2}
+.sum span{font-size:14px;color:var(--soft)}
+html{scroll-behavior:smooth}
+.fab{position:fixed;z-index:5;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);box-shadow:0 6px 20px rgb(0 0 0/.25);min-height:54px;padding:0 26px}
+.fab[hidden]{display:none}
+#errs{margin:8px 0 0;padding-inline-start:1.2em}
+#errs li{margin:4px 0}
+</style>
+<main class="band"><div class="wrap">
+
+<div class="card">
+  <h2>ضبط و بررسی</h2>
+  <p>بدون پدال و با سرعت راحت بزنید. اگر جایی اشتباه زدید و درستش کردید، ادامه بدهید؛ برنامه خودش هم‌ترازش می‌کند.</p>
+  <div class="row">
+    <button class="btn main" id="recBtn" data-mode="play">● ضبط زنده</button>
+    <label class="btn file">انتخاب فایل صدا<input type="file" id="playFile" accept="audio/*,.m4a,.mp3,.wav,.aac"></label>
+    <button class="btn" id="demoBtn">اجرای نمونه</button>
+  </div>
+  <div class="meter" id="meter"><b></b></div>
+  <button class="btn main rec fab" id="stopFab" hidden>■ پایان ضبط و بررسی</button>
+  <div class="status" id="status" role="status"></div>
+  <div id="result" hidden>
+    <div class="sum" id="sum"></div>
+    <ul id="errs"></ul>
+  </div>
+</div>
+
+<style>
+.ctab{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}
+.ctab td,.ctab th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:start}
+.ctab td.n{direction:ltr;text-align:end;white-space:nowrap}
+.bar{position:relative;height:8px;background:var(--line);border-radius:4px}
+.bar i{position:absolute;top:0;height:100%;border-radius:4px}
+</style>
+<div class="card">
+  <h2>کالیبراسیون پیانو</h2>
+  <p>دو، ر، می، فا و سل (از دوِ وسط) را هر کدام دو بار، آرام و جدا از هم بزنید. برنامه کوک پیانوی شما را یاد می‌گیرد و بعد با همان معیار می‌سنجد. بعد از هر بار کوک کردن پیانو یا جابه‌جا کردن گوشی تکرارش کنید.</p>
+  <div class="row">
+    <button class="btn" id="calRec" data-mode="cal">● ضبط کالیبراسیون</button>
+    <label class="btn file">فایل کالیبراسیون<input type="file" id="calFile" accept="audio/*,.m4a,.mp3,.wav,.aac"></label>
+    <button class="btn" id="calReset">پاک کردن</button>
+  </div>
+  <div class="status" id="calStatus"></div>
+  <table class="ctab" id="calTab" hidden><thead><tr><th>نت</th><th>انحراف از کوک کلی</th><th style="width:40%"></th></tr></thead><tbody></tbody></table>
+</div>
+
+<style>
+.set label{display:flex;align-items:center;gap:10px;margin-top:10px;min-height:44px}
+.set input[type=checkbox]{width:22px;height:22px}
+.set input[type=range]{flex:1;max-width:260px}
+details{margin-top:6px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+details ol{color:var(--soft);padding-inline-start:1.2em}
+</style>
+<div class="card set">
+  <h2>تنظیمات</h2>
+  <label><input type="checkbox" id="optOct"> اکتاو مهم نباشد (اگر در اکتاو دیگری زدید، نت درست حساب شود)</label>
+  <label>حساسیت تشخیص ضربه <input type="range" id="optSens" min="0.4" max="2.4" step="0.1" value="1.2"> <span id="sensVal"></span></label>
+  <details>
+    <summary>ضبط با آیفون وقتی ضبط زنده کار نمی‌کند</summary>
+    <ol>
+      <li>برنامهٔ <span dir="ltr">Voice Memos</span> را باز کنید و گوشی را ثابت کنار پیانو بگذارید.</li>
+      <li>ضبط کنید، بزنید و ضبط را تمام کنید.</li>
+      <li>روی ضبط بزنید، سه‌نقطه، <span dir="ltr">Save to Files</span>.</li>
+      <li>این‌جا «انتخاب فایل صدا» را بزنید و همان فایل را انتخاب کنید.</li>
+    </ol>
+  </details>
+</div>
+</div></main>
+
+<script id="engine">
+const ENGINE = (() => {
+  function fft(re, im) {
+    const n = re.length;
+    for (let i = 1, j = 0; i < n; i++) {
+      let b = n >> 1;
+      for (; j & b; b >>= 1) j ^= b;
+      j ^= b;
+      if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+    }
+    for (let len = 2; len <= n; len <<= 1) {
+      const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a), h = len >> 1;
+      for (let i = 0; i < n; i += len) {
+        let cr = 1, ci = 0;
+        for (let k = 0; k < h; k++) {
+          const p = i + k, q = p + h;
+          const vr = re[q] * cr - im[q] * ci, vi = re[q] * ci + im[q] * cr;
+          re[q] = re[p] - vr; im[q] = im[p] - vi; re[p] += vr; im[p] += vi;
+          const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
+        }
+      }
+    }
+  }
+
+  function normalize(x) {
+    let m = 0;
+    for (let i = 0; i < x.length; i++) { const a = Math.abs(x[i]); if (a > m) m = a; }
+    const y = new Float32Array(x.length);
+    if (m > 0) for (let i = 0; i < x.length; i++) y[i] = x[i] / m;
+    return y;
+  }
+
+  // Onset detection: spectral flux on log magnitudes, adaptive threshold, energy gate.
+  function onsets(x, sr, sens, live) {
+    const N = 2048, H = Math.max(1, Math.round(sr * 0.005));
+    const win = new Float32Array(N);
+    for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+    const kmax = Math.min(N / 2, Math.round(5000 * N / sr));
+    const nF = Math.max(0, Math.floor((x.length - N) / H));
+    const flux = new Float32Array(nF), rms = new Float32Array(nF);
+    const prev = new Float32Array(kmax + 1), re = new Float32Array(N), im = new Float32Array(N);
+    for (let f = 0; f < nF; f++) {
+      const s = f * H; let e = 0;
+      for (let i = 0; i < N; i++) { const v = x[s + i]; re[i] = v * win[i]; im[i] = 0; e += v * v; }
+      rms[f] = Math.sqrt(e / N);
+      fft(re, im);
+      let fl = 0;
+      for (let k = 1; k <= kmax; k++) {
+        const m = Math.log1p(100 * Math.hypot(re[k], im[k]));
+        const d = m - prev[k];
+        if (d > 0 && f > 0) fl += d;
+        prev[k] = m;
+      }
+      flux[f] = fl;
+    }
+    if (nF < 3) return [];
+    const sorted = Float32Array.from(rms).sort();
+    const noise = sorted[Math.floor(nF * 0.1)], loud = sorted[Math.floor(nF * 0.99)];
+    let mean = 0; for (let f = 0; f < nF; f++) mean += flux[f]; mean /= nF;
+    const w = Math.round(0.06 * sr / H), gap = Math.round(0.07 * sr / H);
+    const out = [];
+    for (let f = 1; f < nF - 1; f++) {
+      if (flux[f] < flux[f - 1] || flux[f] < flux[f + 1]) continue;
+      let lm = 0, c = 0;
+      for (let k = Math.max(0, f - w); k <= Math.min(nF - 1, f + w); k++) { lm += flux[k]; c++; }
+      lm /= c;
+      if (flux[f] < lm + sens * mean) continue;
+      const r = Math.max(rms[f], rms[Math.min(nF - 1, f + 6)]);
+      if (r < Math.max(live ? 0 : noise * 4, loud * 0.04)) continue;
+      const last = out[out.length - 1];
+      if (last !== undefined && f - last < gap) { if (flux[f] > flux[last]) out[out.length - 1] = f; continue; }
+      out.push(f);
+    }
+    return out.map(f => (f * H + N * 0.5) / sr);
+  }
+
+  function yin(x, s, W, sr, fmin, fmax) {
+    const tMax = Math.floor(sr / fmin), tMin = Math.max(2, Math.floor(sr / fmax));
+    if (s < 0 || s + W + tMax + 1 > x.length) return null;
+    const c = new Float32Array(tMax + 2);
+    c[0] = 1; let run = 0;
+    for (let t = 1; t <= tMax + 1; t++) {
+      let sum = 0;
+      for (let j = 0; j < W; j++) { const v = x[s + j] - x[s + j + t]; sum += v * v; }
+      run += sum; c[t] = run > 0 ? sum * t / run : 1;
+    }
+    let tau = -1;
+    for (let t = tMin; t <= tMax; t++) {
+      if (c[t] < 0.15) { while (t + 1 <= tMax && c[t + 1] < c[t]) t++; tau = t; break; }
+    }
+    if (tau < 0) {
+      let best = tMin;
+      for (let t = tMin; t <= tMax; t++) if (c[t] < c[best]) best = t;
+      if (c[best] > 0.35) return null;
+      tau = best;
+    }
+    const a = c[tau - 1], b = c[tau], d = c[tau + 1], den = a - 2 * b + d;
+    const shift = den ? (a - d) / (2 * den) : 0;
+    return sr / (tau + Math.max(-0.5, Math.min(0.5, shift)));
+  }
+
+  const median = a => { const s = [...a].sort((p, q) => p - q); return s.length ? s[s.length >> 1] : NaN; };
+
+  // Monophonic pitch near each onset (used for tuning estimate and calibration).
+  function mono(x, sr, ts) {
+    const W = Math.round(sr * 0.022), notes = [];
+    ts.forEach((t, i) => {
+      const end = Math.min(i + 1 < ts.length ? ts[i + 1] - 0.01 : x.length / sr, t + 0.3);
+      const fs = [];
+      for (let p = t + 0.03; p + W / sr <= end + 0.001 || fs.length === 0 && p < t + 0.06; p += 0.025) {
+        const f = yin(x, Math.round(p * sr), W, sr, 50, 2000);
+        if (f) fs.push(f);
+        if (fs.length >= 4) break;
+      }
+      if (fs.length) { const f = median(fs); notes.push({ t, f, m: 69 + 12 * Math.log2(f / 440) }); }
+    });
+    return notes;
+  }
+  function detect(raw, sr, sens) { const x = normalize(raw); return mono(x, sr, onsets(x, sr, sens)); }
+  function globalOffset(notes) { return median(notes.map(n => (n.m - Math.round(n.m)) * 100)); }
+
+  // Polyphonic: which keys START at each onset (spectrum after minus spectrum before).
+  function poly(raw, sr, sens, tuning, live) {
+    const x = normalize(raw), ts = onsets(x, sr, sens, live);
+    const mn = mono(x, sr, ts);
+    const g = tuning && isFinite(tuning.g) ? tuning.g : (mn.length ? globalOffset(mn) : 0);
+    const L = 4096, NF = 16384, bin = sr / NF, half = NF / 2;
+    const win = new Float32Array(L); for (let i = 0; i < L; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / L);
+    const re = new Float32Array(NF), im = new Float32Array(NF);
+    const spec = s0 => {
+      re.fill(0); im.fill(0);
+      for (let i = 0; i < L; i++) { const j = s0 + i; re[i] = (j >= 0 && j < x.length ? x[j] : 0) * win[i]; }
+      fft(re, im); const m = new Float32Array(half);
+      for (let k = 0; k < half; k++) m[k] = Math.hypot(re[k], im[k]);
+      return m;
+    };
+    const fOf = m => 440 * 2 ** ((m - 69 + g / 100) / 12);
+    // peaks of the onset spectrum (after minus before), with interpolated frequency
+    const peaksOf = d => {
+      let mx = 0; for (let k = 1; k < half; k++) if (d[k] > mx) mx = d[k];
+      const out = [], kmax = Math.min(half - 2, Math.floor(4500 / bin));
+      for (let k = Math.max(2, Math.floor(30 / bin)); k < kmax; k++) {
+        const v = d[k];
+        if (v < mx * 0.02 || v < d[k - 1] || v < d[k + 1]) continue;
+        const a = Math.log(d[k - 1] + 1e-9), b = Math.log(v + 1e-9), c = Math.log(d[k + 1] + 1e-9), den = a - 2 * b + c;
+        out.push({ f: (k + (den ? 0.5 * (a - c) / den : 0)) * bin, a: v, used: false });
+      }
+      return out;
+    };
+    const near = (P, f, any) => { let best = null; for (const p of P) if ((any || !p.used) && p.f > f * 0.972 && p.f < f * 1.028 && (!best || p.a > best.a)) best = p; return best; };
+    const WH = [1, 0.85, 0.7, 0.55, 0.45, 0.4];
+    const sal = (P, m) => {
+      const f = fOf(m), h1 = near(P, f), h2 = near(P, 2 * f), h3 = near(P, 3 * f);
+      if (!h1 && !(h2 && h3)) return 0;
+      let s = 0;
+      for (let h = 1; h <= 6; h++) { const q = near(P, h * f * Math.sqrt(1 + 0.0003 * h * h), true); if (q) s += WH[h - 1] * q.a * (q.used ? 0.45 : 1); }
+      return s;
+    };
+    const peaksList = ts.map(t => {
+      const A = spec(Math.round((t + 0.015) * sr)), B = spec(Math.round((t - 0.035) * sr) - L);
+      for (let k = 0; k < half; k++) A[k] = A[k] > 1.08 * B[k] ? A[k] - 0.7 * B[k] : 0;  // grew = struck now
+      return peaksOf(A);
+    });
+    let gmax = 0;
+    peaksList.forEach(P => { for (let m = 36; m <= 88; m++) gmax = Math.max(gmax, sal(P, m)); });
+    const events = [];
+    peaksList.forEach((P, i) => {
+      const ks = []; let first = 0;
+      for (let it = 0; it < 3; it++) {
+        let bm = -1, bs = 0;
+        for (let m = 36; m <= 88; m++) { if (ks.includes(m)) continue; const v = sal(P, m); if (v > bs) { bs = v; bm = m; } }
+        if (bm < 0) break;
+        if (it === 0) first = bs;
+        if (bs < Math.max(0.2 * first, 0.06 * gmax)) break;
+        ks.push(bm);
+        const fc = fOf(bm);
+        for (let h = 1; h <= 12; h++) { const q = near(P, h * fc * Math.sqrt(1 + 0.0003 * h * h)); if (q) q.used = true; }
+      }
+      if (ks.length) events.push({ t: ts[i], ks });
+    });
+    return { g, events };
+  }
+
+  // Semi-global alignment: free leading/trailing extra notes in the take.
+  function align(E, P, ignoreOct) {
+    const eq = (a, b) => ignoreOct ? ((a - b) % 12 + 12) % 12 === 0 : a === b;
+    const n = E.length, m = P.length, D = [];
+    for (let i = 0; i <= n; i++) { D.push(new Float32Array(m + 1)); D[i][0] = i; }
+    for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) {
+      D[i][j] = Math.min(D[i - 1][j - 1] + (eq(E[i - 1], P[j - 1]) ? 0 : 1), D[i - 1][j] + 1, D[i][j - 1] + 1);
+    }
+    let j = m;
+    for (let k = m; k >= 0; k--) if (D[n][k] < D[n][j]) j = k;
+    const res = E.map(() => ({ st: 'miss', p: null, extra: [] }));
+    let i = n;
+    while (i > 0) {
+      if (j > 0 && D[i][j] === D[i - 1][j - 1] + (eq(E[i - 1], P[j - 1]) ? 0 : 1)) {
+        res[i - 1].st = eq(E[i - 1], P[j - 1]) ? 'ok' : 'bad'; res[i - 1].p = P[j - 1]; res[i - 1].pj = j - 1; i--; j--;
+      } else if (D[i][j] === D[i - 1][j] + 1) { res[i - 1].st = 'miss'; i--; }
+      else { if (i < n) res[i].extra.unshift(j - 1); j--; }   // extra note lies just before expected note i
+    }
+    return res;
+  }
+
+  function synth(seq, sr, detune) {
+    const total = Math.ceil((Math.max(...seq.map(n => n.t + n.d)) + 1.2) * sr);
+    const x = new Float32Array(total);
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) - 0.5;
+    for (const nt of seq) {
+      const f0 = 440 * 2 ** ((nt.k - 69 + detune / 100) / 12), s0 = Math.round(nt.t * sr);
+      const len = Math.min(total - s0, Math.round((nt.d + 0.5) * sr));
+      for (let h = 1; h <= 8; h++) {
+        const fh = h * f0 * Math.sqrt(1 + 0.0004 * h * h); if (fh > sr / 2.2) break;
+        const amp = (nt.v || 1) * (h === 1 && nt.k < 55 ? 0.35 : 1) * 0.5 / h ** 1.2, dec = 1.5 + h * 0.7, w = 2 * Math.PI * fh / sr;
+        for (let i = 0; i < len; i++) {
+          const t = i / sr;
+          let env = Math.min(1, t / 0.003) * Math.exp(-t * dec);
+          if (t > nt.d) env *= Math.exp(-(t - nt.d) * 14);
+          x[s0 + i] += amp * env * Math.sin(w * i);
+        }
+      }
+      for (let i = 0; i < 0.01 * sr; i++) x[s0 + i] += rnd() * 0.15 * (1 - i / (0.01 * sr));
+    }
+    for (let i = 0; i < total; i++) x[i] += rnd() * 0.002;
+    return x;
+  }
+
+  return { detect, poly, globalOffset, align, synth, median };
+})();
+if (typeof module !== 'undefined') module.exports = ENGINE;
+</script>
+
+<script>
+{
+const fa = v => String(v).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]).replace(/\./g, '٫').replace(/-/g, '−');
+const NAMES = ['دو', 'دو‌دیز', 'ر', 'ر‌دیز', 'می', 'فا', 'فا‌دیز', 'سل', 'سل‌دیز', 'لا', 'لا‌دیز', 'سی'];
+const nm = k => NAMES[((k % 12) + 12) % 12];
+const $ = s => document.querySelector(s);
+
+// Jingle Bells chorus (J. Pierpont, 1857), C major. Right hand: [midi, beats]; left hand: one bass note per bar.
+const C = 60, D = 62, E = 64, F = 65, G = 67;
+const RH = [
+  [[E,1],[E,1],[E,2]], [[E,1],[E,1],[E,2]], [[E,1],[G,1],[C,1.5],[D,.5]], [[E,4]],
+  [[F,1],[F,1],[F,1.5],[F,.5]], [[F,1],[E,1],[E,1],[E,.5],[E,.5]], [[E,1],[D,1],[D,1],[E,1]], [[D,2],[G,2]],
+  [[E,1],[E,1],[E,2]], [[E,1],[E,1],[E,2]], [[E,1],[G,1],[C,1.5],[D,.5]], [[E,4]],
+  [[F,1],[F,1],[F,1.5],[F,.5]], [[F,1],[E,1],[E,1],[E,.5],[E,.5]], [[G,1],[G,1],[F,1],[D,1]], [[C,4]]
+];
+const LH = [48, 48, 48, 48, 53, 48, 50, 43, 48, 48, 48, 48, 53, 48, 43, 48];
+const BARS = RH.length, SPLIT = 56;
+const NOTES = [];
+RH.forEach((bar, b) => { let beat = 0; bar.forEach(([k, d], i) => { NOTES.push({ h: 'R', k, d, b, i, beat, at: b * 4 + beat }); beat += d; }); });
+LH.forEach((k, b) => NOTES.push({ h: 'L', k, d: 4, b, i: 0, beat: 0, at: b * 4 }));
+
+let res = null, ghosts = [], live = null, layout = null;
+const RHI = NOTES.map((n, i) => i).filter(i => NOTES[i].h === 'R');
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+let cal = store.get('jb-cal-v1');
+const opts = Object.assign({ oct: false, sens: 1.2 }, store.get('jb-opts-v2') || {});
+
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || '#888';
+const LET = [0,0,1,1,2,3,3,4,4,5,5,6], SH = [0,1,0,1,0,0,1,0,1,0,1,0];
+const dstep = k => (Math.floor(k / 12) - 1) * 7 + LET[((k % 12) + 12) % 12];
+const REF = { R: 30, L: 18 };   // bottom line: E4 (treble), G2 (bass)
+
+function drawStaff() {
+  const box = $('#staff'), W = box.clientWidth || 340;
+  const per = W < 560 ? 2 : 4, s = W < 560 ? 8.5 : 10.5;
+  const gapTB = s * 7, rowH = s * (4 + 4 + 4) + gapTB + s * 6, rows = Math.ceil(BARS / per);
+  const ink = css('--ink'), soft = css('--soft');
+  const col = { ok: css('--ok'), bad: css('--bad'), miss: css('--miss'), extra: css('--extra') };
+  let o = '';
+  for (let r = 0; r < rows; r++) {
+    const tTop = r * rowH + s * 4.5, bTop = tTop + 4 * s + gapTB;
+    const staff = { R: { top: tTop, bot: tTop + 4 * s }, L: { top: bTop, bot: bTop + 4 * s } };
+    const x0 = r === 0 ? s * 6.4 : s * 4.2, mw = (W - x0 - 4) / per;
+    for (const h of ['R', 'L']) for (let l = 0; l < 5; l++) o += `<line x1="3" x2="${W - 2}" y1="${staff[h].top + l * s}" y2="${staff[h].top + l * s}" stroke="${soft}"/>`;
+    o += `<line x1="3" x2="3" y1="${tTop}" y2="${staff.L.bot}" stroke="${ink}" stroke-width="2.5"/>`;
+    o += `<text x="${s * 0.9}" y="${staff.R.bot - s * 1}" font-size="${s * 4}" font-family="'Noto Music',serif" fill="${ink}">𝄞</text>`;
+    o += `<text x="${s * 0.9}" y="${staff.L.top + s * 3}" font-size="${s * 4}" font-family="'Noto Music',serif" fill="${ink}">𝄢</text>`;
+    if (r === 0) for (const h of ['R', 'L']) o += `<text x="${s * 4.9}" y="${staff[h].top + 1.9 * s}" font-size="${s * 2}" font-weight="800" text-anchor="middle" fill="${ink}">4</text><text x="${s * 4.9}" y="${staff[h].top + 3.9 * s}" font-size="${s * 2}" font-weight="800" text-anchor="middle" fill="${ink}">4</text>`;
+    const xOf = at => { const b = Math.floor(at / 4), c = b - r * per; return x0 + c * mw + s * 1.8 + ((at - b * 4) / 4) * (mw - s * 3.2); };
+    const head = (h, k, x, fill, stroke, extra) => {
+      const st = dstep(k), y = staff[h].bot - (st - REF[h]) * s / 2;
+      let g = '';
+      for (let q = REF[h] - 2; q >= st; q -= 2) g += `<line x1="${x - s * 1.1}" x2="${x + s * 1.1}" y1="${staff[h].bot + (REF[h] - q) * s / 2}" y2="${staff[h].bot + (REF[h] - q) * s / 2}" stroke="${soft}"/>`;
+      for (let q = REF[h] + 10; q <= st; q += 2) g += `<line x1="${x - s * 1.1}" x2="${x + s * 1.1}" y1="${staff[h].bot - (q - REF[h]) * s / 2}" y2="${staff[h].bot - (q - REF[h]) * s / 2}" stroke="${soft}"/>`;
+      if (SH[((k % 12) + 12) % 12]) g += `<text x="${x - s * 1.5}" y="${y + s * 0.55}" font-size="${s * 1.6}" text-anchor="middle" font-family="'Noto Music',serif" fill="${stroke}">♯</text>`;
+      g += `<ellipse cx="${x}" cy="${y}" rx="${s * 0.62}" ry="${s * 0.44}" transform="rotate(-20 ${x} ${y})" fill="${fill}" stroke="${stroke}" stroke-width="1.6"${extra || ''}/>`;
+      return { g, y, st };
+    };
+    for (let c = 0; c < per; c++) {
+      const b = r * per + c; if (b >= BARS) break;
+      const end = x0 + (c + 1) * mw;
+      o += `<text x="${x0 + c * mw + 3}" y="${tTop - s * 3.2}" font-size="${s * 1.05}" fill="${soft}">${b + 1}</text>`;
+      o += `<line x1="${end}" x2="${end}" y1="${tTop}" y2="${staff.L.bot}" stroke="${ink}" stroke-width="${b === BARS - 1 ? 3 : 1}"/>`;
+    }
+    NOTES.forEach((n, idx) => {
+      if (Math.floor(n.at / 4) < r * per || Math.floor(n.at / 4) >= (r + 1) * per) return;
+      const x = xOf(n.at), rs = res && res[idx], st = rs ? rs.st : null, c2 = st ? col[st] : ink;
+      const filled = n.d < 2 && st !== 'miss', dash = st === 'miss' ? ' stroke-dasharray="3 2"' : '';
+      const hd = head(n.h, n.k, x, filled ? c2 : 'none', c2, dash);
+      o += hd.g;
+      if (n.d < 4) {
+        const up = hd.st < REF[n.h] + 4, sx = up ? x + s * 0.58 : x - s * 0.58, sy = up ? hd.y - s * 3.4 : hd.y + s * 3.4;
+        o += `<line x1="${sx}" x2="${sx}" y1="${hd.y}" y2="${sy}" stroke="${c2}" stroke-width="1.4"${dash}/>`;
+        if (n.d === 0.5) o += `<path d="M${sx} ${sy} q${s * 0.9} ${up ? s * 0.9 : -s * 0.9} ${s * 0.5} ${up ? s * 2 : -s * 2}" fill="none" stroke="${c2}" stroke-width="1.6"/>`;
+      }
+      if (n.d === 1.5) o += `<circle cx="${x + s * 1.1}" cy="${hd.y - ((hd.st - REF[n.h]) % 2 === 0 ? s * 0.5 : 0)}" r="${s * 0.17}" fill="${c2}"/>`;
+    });
+    if (live && live.cursor < RHI.length) {
+      const n = NOTES[RHI[live.cursor]];
+      if (Math.floor(n.at / 4) >= r * per && Math.floor(n.at / 4) < (r + 1) * per) {
+        const x = xOf(n.at);
+        o += `<rect x="${x - s * 1.3}" y="${tTop - s * 2}" width="${s * 2.6}" height="${staff.L.bot - tTop + s * 4}" rx="${s}" fill="${col.extra}" opacity="0.22"/>`;
+      }
+    }
+    ghosts.forEach(gh => {
+      const b = Math.floor(gh.at / 4);
+      if (b < r * per || b >= (r + 1) * per) return;
+      const x = xOf(gh.at), c2 = gh.type === 'bad' ? col.bad : col.extra;
+      const hd = head(gh.h, gh.k, x, c2, c2, ' opacity="0.4"');
+      o += `<g opacity="0.8">${hd.g}</g>`;
+      if (gh.from !== undefined) o += `<line x1="${xOf(gh.from)}" x2="${x}" y1="${hd.y}" y2="${hd.y}" stroke="${c2}" stroke-width="1" stroke-dasharray="2 3" opacity="0.6"/>`;
+    });
+  }
+  layout = { rowH, per };
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${rows * rowH}" height="${rows * rowH}" font-family="Vazirmatn,Tahoma,sans-serif">${o}</svg>`;
+}
+const ro = new ResizeObserver(() => drawStaff());
+ro.observe($('#staff'));
+new MutationObserver(drawStaff).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+if (document.fonts) document.fonts.ready.then(drawStaff);
+
+const say = (el, t) => { $(el).textContent = t; };
+const beatsTxt = v => { const a = Math.round(Math.abs(v) * 2) / 2; return (a === 0.5 ? 'نیم' : fa(a)) + ' ضرب ' + (v < 0 ? 'زودتر' : 'دیرتر'); };
+
+function evaluate(x, sr) {
+  const out = ENGINE.poly(x, sr, opts.sens, cal);
+  const P = [];
+  out.events.forEach(e => e.ks.forEach(k => P.push({ t: e.t, k, h: k < SPLIT ? 'L' : 'R' })));
+  if (!P.length) { say('#status', 'هیچ نتی شنیده نشد. صدا را بلندتر ضبط کنید یا حساسیت را بالا ببرید.'); return; }
+  res = NOTES.map(() => null);
+  const used = { R: [], L: [] };
+  for (const h of ['R', 'L']) {
+    const ids = NOTES.map((n, i) => i).filter(i => NOTES[i].h === h);
+    const ph = P.filter(p => p.h === h);
+    const r = ENGINE.align(ids.map(i => NOTES[i].k), ph.map(p => p.k), opts.oct);
+    r.forEach((v, j) => { res[ids[j]] = { st: v.st, p: v.p, pt: v.pj !== undefined ? ph[v.pj].t : null, extra: v.extra.map(q => ph[q]) }; });
+  }
+  // tempo map from correctly played notes: local line fit, time -> beat
+  const anchors = res.map((v, i) => v.st === 'ok' ? { t: v.pt, at: NOTES[i].at, i } : null).filter(Boolean).sort((a, b) => a.t - b.t);
+  const beatAt = (t, skip) => {
+    const c = anchors.filter(a => a.i !== skip).sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t)).slice(0, 6);
+    if (c.length < 2) return null;
+    const mt = c.reduce((s, a) => s + a.t, 0) / c.length, mb = c.reduce((s, a) => s + a.at, 0) / c.length;
+    let num = 0, den = 0; c.forEach(a => { num += (a.t - mt) * (a.at - mb); den += (a.t - mt) ** 2; });
+    const sl = den > 0 ? num / den : 0; return mb + sl * (t - mt);
+  };
+  ghosts = []; const items = [];
+  const cnt = { ok: 0, bad: 0, miss: 0 }; let extra = 0;
+  res.forEach((v, i) => {
+    const n = NOTES[i], where = `میزان ${fa(n.b + 1)}، ${n.h === 'R' ? 'دست راست' : 'دست چپ'}${n.h === 'R' ? '، نت ' + fa(n.i + 1) : ''}`;
+    cnt[v.st]++;
+    v.extra.forEach(p => {
+      extra++; const at = beatAt(p.t);
+      if (at !== null) ghosts.push({ h: p.h, k: p.k, at: Math.max(0, Math.min(BARS * 4 - 0.01, at)), type: 'extra' });
+      items.push(`<li style="color:var(--extra)">نزدیک ${where}: نت اضافهٔ <b>${nm(p.k)}</b></li>`);
+    });
+    if (v.st === 'bad') {
+      const at = beatAt(v.pt), dev = at === null ? 0 : at - n.at;
+      ghosts.push({ h: v.p < SPLIT ? 'L' : 'R', k: v.p, at: at === null || Math.abs(dev) < 0.3 ? n.at : Math.max(0, Math.min(BARS * 4 - 0.01, at)), type: 'bad', from: Math.abs(dev) >= 0.3 ? n.at : undefined });
+      items.push(`<li style="color:var(--bad)">${where}: باید <b>${nm(n.k)}</b> می‌زدید، زدید <b>${nm(v.p)}</b>${Math.abs(dev) >= 0.3 ? '، و ' + beatsTxt(dev) : ''}</li>`);
+    }
+    if (v.st === 'miss') items.push(`<li style="color:var(--soft)">${where}: <b>${nm(n.k)}</b> جا افتاد</li>`);
+    if (v.st === 'ok') {
+      const at = beatAt(v.pt, i);
+      if (at !== null && Math.abs(at - n.at) >= 0.4) items.push(`<li style="color:var(--soft)">${where}: <b>${nm(n.k)}</b> درست بود ولی ${beatsTxt(at - n.at)}</li>`);
+    }
+  });
+  drawStaff();
+  const pct = Math.round(100 * cnt.ok / NOTES.length);
+  $('#sum').innerHTML = [[fa(pct) + '٪', 'نت‌های درست'], [fa(cnt.bad), 'اشتباه'], [fa(cnt.miss), 'جاافتاده'], [fa(extra), 'اضافه']]
+    .map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+  $('#errs').innerHTML = items.length ? items.join('') : '<li style="color:var(--ok)">همه را درست زدید.</li>';
+  $('#result').hidden = false;
+  say('#status', `${fa(P.length)} نت شنیده شد. کوک ${cal ? 'کالیبره‌شده' : 'تشخیص‌داده‌شده'}: ${fa(Math.round(out.g))} سنت نسبت به کوک استاندارد.`);
+}
+
+function calibrate(x, sr) {
+  const raw = ENGINE.detect(x, sr, opts.sens);
+  if (raw.length < 3) { say('#calStatus', 'نت کافی شنیده نشد. هر نت را جدا و واضح بزنید.'); return; }
+  const g = ENGINE.globalOffset(raw), groups = {};
+  raw.forEach(n => { const k = Math.round(n.m - g / 100); (groups[k] = groups[k] || []).push((n.m - k) * 100); });
+  const per = {};
+  Object.keys(groups).forEach(k => { per[k] = ENGINE.median(groups[k]); });
+  cal = { g, per, at: Date.now() };
+  store.set('jb-cal-v1', cal);
+  showCal();
+}
+function showCal() {
+  const tab = $('#calTab');
+  if (!cal) { tab.hidden = true; say('#calStatus', 'هنوز کالیبره نشده؛ برنامه کوک را از روی هر ضبط حدس می‌زند.'); return; }
+  say('#calStatus', `کوک کلی پیانو: ${fa(Math.round(cal.g))} سنت نسبت به کوک استاندارد.`);
+  tab.querySelector('tbody').innerHTML = Object.keys(cal.per).sort((a, b) => a - b).map(k => {
+    const dv = cal.per[k] - cal.g, off = Math.abs(dv) > 15, w = Math.min(50, Math.abs(dv)), left = dv < 0 ? 50 - w : 50;
+    return `<tr><td>${nm(+k)} <span style="color:var(--soft)">(${fa(Math.floor(k / 12) - 1)})</span>${off ? ' <b style="color:var(--bad)">ناکوک</b>' : ''}</td><td class="n">${fa((dv >= 0 ? '+' : '') + Math.round(dv))} سنت</td><td><div class="bar"><i style="left:${left}%;width:${w}%;background:${off ? 'var(--bad)' : 'var(--ok)'}"></i></div></td></tr>`;
+  }).join('');
+  tab.hidden = false;
+}
+
+async function fromFile(file, fn, statusEl) {
+  if (!file) return;
+  say(statusEl, 'در حال خواندن فایل…');
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx();
+    const buf = await ctx.decodeAudioData(await file.arrayBuffer());
+    const ch = buf.getChannelData(0);
+    say(statusEl, 'در حال تحلیل…');
+    setTimeout(() => { fn(ch, buf.sampleRate); ctx.close && ctx.close(); }, 30);
+  } catch (e) { say(statusEl, 'این فایل خوانده نشد. یک فایل صوتی دیگر (m4a، mp3 یا wav) امتحان کنید.'); }
+}
+$('#playFile').addEventListener('change', e => { fromFile(e.target.files[0], evaluate, '#status'); e.target.value = ''; });
+$('#calFile').addEventListener('change', e => { fromFile(e.target.files[0], calibrate, '#calStatus'); e.target.value = ''; });
+
+// ---- live score following while recording: moves a cursor and scrolls the sheet ----
+function followTick() {
+  if (!rec || rec.mode !== 'play' || !live) return;
+  const sr = rec.ctx.sampleRate, total = rec.total, win = Math.round(sr * 1.5);
+  if (total < sr * 0.5 || live.busy) return;
+  live.busy = true;
+  const x = new Float32Array(Math.min(win, total)); let need = x.length, ci = rec.chunks.length - 1;
+  while (need > 0 && ci >= 0) { const c = rec.chunks[ci], take = Math.min(need, c.length); x.set(c.subarray(c.length - take), need - take); need -= take; ci--; }
+  let pk = 0; for (let i = 0; i < x.length; i++) pk = Math.max(pk, Math.abs(x[i]));
+  live.peak = Math.max(live.peak * 0.995, pk);
+  const now = total / sr, t0 = now - x.length / sr;
+  if (pk > 0.004 && pk > live.peak * 0.12) {
+    let out = null; try { out = ENGINE.poly(x, sr, opts.sens, cal, true); } catch (e) {}
+    (out ? out.events : []).forEach(e => {
+      const T = t0 + e.t;
+      if (T > now - 0.13 || live.seen.some(p => Math.abs(p - T) < 0.08)) return;
+      live.seen.push(T); advance(e.ks);
+    });
+  }
+  live.busy = false;
+}
+function advance(ks) {
+  const pc = k => ((k % 12) + 12) % 12, rh = ks.filter(k => k >= SPLIT);
+  let hit = -1;
+  for (let j = live.cursor; j < Math.min(RHI.length, live.cursor + 4) && hit < 0; j++) if (ks.some(k => pc(k) === pc(NOTES[RHI[j]].k))) hit = j;
+  if (hit >= 0) live.cursor = hit + 1; else if (rh.length) live.cursor++;
+  live.cursor = Math.min(live.cursor, RHI.length);
+  drawStaff(); scrollToCursor();
+}
+function scrollToCursor() {
+  if (!layout || !live) return;
+  const n = NOTES[RHI[Math.min(live.cursor, RHI.length - 1)]], row = Math.floor(Math.floor(n.at / 4) / layout.per);
+  if (row === live.row) return;
+  live.row = row;
+  const top = window.scrollY + $('#staff').getBoundingClientRect().top + row * layout.rowH - window.innerHeight * 0.12;
+  window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+}
+
+let rec = null;
+async function toggleRec(btn) {
+  const mode = btn.dataset.mode, statusEl = mode === 'cal' ? '#calStatus' : '#status';
+  if (rec) {
+    const r = rec; rec = null;
+    if (r.timer) clearInterval(r.timer); live = null; $('#stopFab').hidden = true;
+    r.proc.disconnect(); r.src.disconnect(); r.stream.getTracks().forEach(t => t.stop());
+    r.lock && r.lock.release && r.lock.release().catch(() => {});
+    r.btn.classList.remove('rec'); r.btn.textContent = r.label; $('#meter').style.display = 'none';
+    const len = r.chunks.reduce((a, c) => a + c.length, 0), x = new Float32Array(len); let o = 0;
+    r.chunks.forEach(c => { x.set(c, o); o += c.length; });
+    const sr = r.ctx.sampleRate; r.ctx.close();
+    say(r.statusEl, 'در حال تحلیل…');
+    setTimeout(() => (r.mode === 'cal' ? calibrate : evaluate)(x, sr), 30);
+    return;
+  }
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no');
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx();
+    await ctx.resume();
+    const src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1), chunks = [];
+    proc.onaudioprocess = ev => {
+      const d = ev.inputBuffer.getChannelData(0); chunks.push(new Float32Array(d)); if (rec) rec.total += d.length;
+      let m = 0; for (let i = 0; i < d.length; i++) m = Math.max(m, Math.abs(d[i]));
+      $('#meter b').style.width = Math.min(100, m * 140) + '%';
+    };
+    src.connect(proc); proc.connect(ctx.destination);
+    let lock = null; try { lock = await navigator.wakeLock.request('screen'); } catch (e) {}
+    rec = { stream, ctx, src, proc, chunks, mode, btn, statusEl, lock, label: btn.textContent, total: 0 };
+    if (mode === 'play') {
+      res = null; ghosts = []; $('#result').hidden = true;
+      live = { cursor: 0, seen: [], peak: 0, row: -1, busy: false };
+      rec.timer = setInterval(followTick, 300);
+      drawStaff(); $('#stopFab').hidden = false;
+      const top = window.scrollY + $('#staff').getBoundingClientRect().top - window.innerHeight * 0.12;
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); live.row = 0;
+    }
+    btn.classList.add('rec'); btn.textContent = '■ پایان ضبط';
+    $('#meter').style.display = mode === 'play' ? 'block' : 'none';
+    say(statusEl, 'در حال ضبط… بزنید و بعد «پایان ضبط» را بزنید.');
+  } catch (e) {
+    say(statusEl, 'میکروفون در این صفحه در دسترس نیست. با برنامهٔ ضبط صدای گوشی ضبط کنید و فایل را انتخاب کنید (راهنما در تنظیمات).');
+  }
+}
+$('#recBtn').addEventListener('click', e => toggleRec(e.currentTarget));
+$('#stopFab').addEventListener('click', () => { if (rec) toggleRec(rec.btn); });
+$('#calRec').addEventListener('click', e => toggleRec(e.currentTarget));
+$('#calReset').addEventListener('click', () => { cal = null; try { localStorage.removeItem('jb-cal-v1'); } catch (e) {} showCal(); });
+
+$('#demoBtn').addEventListener('click', () => {
+  say('#status', 'در حال ساختن یک اجرای نمونه با چند اشتباه عمدی…');
+  setTimeout(() => {
+    const beat = 0.5, seq = [];
+    NOTES.forEach(n => {
+      const at = 0.6 + n.at * beat, d = n.d * beat * 0.92;
+      if (n.h === 'L') { seq.push({ k: n.b === 4 ? 52 : n.k, t: n.b === 7 ? at + 0.5 : at, d, v: 0.7 }); return; } // bar 5 wrong, bar 8 late
+      if (n.b === 2 && n.i === 1) seq.push({ k: 69, t: at + 0.25, d: d * 0.5 });                    // A instead of G, late
+      else if (n.b === 6 && n.i === 1) {}                                                           // skipped D
+      else if (n.b === 12 && n.i === 0) { seq.push({ k: 67, t: at - 0.24, d: 0.18 }); seq.push({ k: n.k, t: at, d }); } // slip then fix
+      else if (n.b === 14 && n.i === 2) seq.push({ k: 64, t: at, d });                              // E instead of F
+      else seq.push({ k: n.k, t: at, d });
+    });
+    const sr = 44100;
+    evaluate(ENGINE.synth(seq, sr, -25), sr);
+    say('#status', $('#status').textContent + ' (اجرای نمونه: پیانوی ۲۵ سنت ناکوک، با چند اشتباه عمدی)');
+  }, 30);
+});
+
+const ok = $('#optOct'), sn = $('#optSens');
+ok.checked = opts.oct; sn.value = opts.sens; say('#sensVal', fa(opts.sens));
+ok.addEventListener('change', () => { opts.oct = ok.checked; store.set('jb-opts-v2', opts); });
+sn.addEventListener('input', () => { opts.sens = +sn.value; say('#sensVal', fa(opts.sens)); store.set('jb-opts-v2', opts); });
+showCal();
+drawStaff();
+}
+</script>
+</body>
+</html>
